@@ -1,0 +1,65 @@
+{
+  "name": "visual-flow",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "build:lib": "vue-tsc -b && vite build --config vite.config.lib.ts",
+    "postinstall": "node postinstall.mjs",
+    "preview": "vite preview"
+  },
+  "pnpm": {
+    "overrides": {
+      "rollup": "npm:@rollup/wasm-node@4.62.3"
+    }
+  },
+  "keywords": [
+    "工作流",
+    "流程设计器",
+    "Web流程设计器",
+    "Vue3",
+    "LogicFlow",
+    "钉钉风格",
+    "零 UI 框架依赖"
+  ],
+  "main": "./lib/visual-flow.umd.cjs",
+  "module": "./lib/visual-flow.js",
+  "types": "./packages/visual-flow/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./packages/visual-flow/types/index.d.ts",
+      "import": "./lib/visual-flow.js",
+      "require": "./lib/visual-flow.umd.cjs"
+    },
+    "./lib/style.css": "./lib/style.css",
+    "./*": "./*"
+  },
+  "files": [
+    "lib",
+    "packages"
+  ],
+  "author": "Mr.April",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 Mr.April",
+  "dependencies": {
+    "@logicflow/core": "^2.2.3",
+    "@logicflow/extension": "^2.2.3",
+    "@logicflow/layout": "^2.1.3",
+    "vue": "^3.4.30"
+  },
+  "devDependencies": {
+    "@rollup/wasm-node": "4.62.3",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^5.0.5",
+    "element-plus": "^2.7.8",
+    "sass": "^1.100.0",
+    "typescript": "^5.2.2",
+    "vite": "^5.3.1",
+    "vue-tsc": "3.3.9"
+  },
+  "peerDependencies": {
+    "vue": "^3.4.0"
+  }
+}

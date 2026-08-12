@@ -1,0 +1,164 @@
+.lf-control-clear {
+  background-image: url("../assets/lf-control-clear.svg");
+}
+.lf-control-see {
+  background-image: url("../assets/lf-control-see.svg");
+}
+.lf-control-import {
+  background-image: url("../assets/lf-control-import.svg");
+}
+.lf-control-highlight {
+  background-image: url("../assets/lf-control-highlight.svg");
+}
+.lf-control-save {
+  background-image: url("../assets/lf-control-save.svg");
+}
+.lf-control-fullscreen.enter {
+  background-image: url("../assets/lf-control-fullscreen-enter.svg");
+}
+.lf-control-fullscreen.exit {
+  background-image: url("../assets/lf-control-fullscreen-exit.svg");
+}
+.lf-control-auto-layout{
+  background-image: url("../assets/lf-control-auto-layout.svg");
+}
+
+/* ═══ 画布暗黑主题适配 ═══
+ * 覆盖 LogicFlow 默认白色画布背景，读取 CSS 变量以适配暗黑模式
+ */
+.lf-container {
+  background: var(--fd-canvas-bg, #fff);
+}
+.lf-background,
+.lf-background-area {
+  background: var(--fd-canvas-bg, #fff);
+}
+/* 网格线：点状网格用 circle(fill)，交叉线网格用 path(stroke)，需命中 pattern 内部并覆盖内联属性 */
+.lf-grid pattern circle {
+  fill: var(--fd-canvas-grid, #d7deeb) !important;
+}
+.lf-grid pattern path {
+  stroke: var(--fd-canvas-grid, #d7deeb) !important;
+}
+
+/* ═══ 拖拽面板 / 控制面板 暗黑主题适配 ═══
+ * LogicFlow 扩展默认半透明白底，用 CSS 变量覆盖为跟随主题
+ */
+.lf-dndpanel {
+  background: var(--fd-bg-container, rgba(255, 255, 255, 0.8));
+  box-shadow: var(--fd-shadow-md, 0 0 4px 1px rgba(217, 217, 217, 0.5));
+}
+.lf-dnd-item .lf-dnd-shape {
+  /* 仅设 background-color（不写 background 简写），保留 LogicFlow 的 background-image 图标 */
+  background-color: var(--fd-bg-subtle, #fff);
+  border: 1px solid var(--fd-border-color, #e5e9f2);
+}
+/* 暗黑下：LogicFlow 图标（深色 stroke）反色变浅色，并去除背景色让面板深色透出，浅色图标清晰可见 */
+[data-theme="dark"] .lf-dnd-item .lf-dnd-shape,
+[data-theme="dark"] .lf-control-item i {
+  filter: invert(1);
+  background-color: transparent;
+  border: none;
+}
+
+/* ═══ 钉钉模式暗黑主题适配 ═══
+ * 用 :root[data-theme="dark"]（权重 0,2,0）覆盖 dingtalk.scss 的 :root（0,1,0），
+ * 确保钉钉 CSS 变量在暗黑下切换到深色值。
+ */
+:root[data-theme="dark"] {
+  --ding-primary-color: #4d9fff;
+  --ding-active-color: #fa8c16;
+  --ding-history-color: #52c41a;
+  --ding-bg-color: #141414;
+  --ding-card-bg: #1f1f1f;
+  --ding-border-color: #3a3a3a;
+  --ding-text-color: #e5e6eb;
+  --ding-text-secondary: #8a8f99;
+  --ding-line-color: #4a4a4a;
+  --ding-start-color: #7ecf5a;
+  --ding-end-color: #6a6e74;
+  --ding-delete-color: #f0685f;
+  --ding-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* ═══ 案例级周边组件（viewer 案例的提示条/小弹窗等）暗黑覆盖 ═══
+ * 这些是 cases/*.vue 的演示级硬编码，用高优先级 [data-theme="dark"] 选择器覆盖
+ */
+[data-theme="dark"] .case-tip,
+[data-theme="dark"] .viewer-tip,
+[data-theme="dark"] .case-banner,
+[data-theme="dark"] .case-toolbar {
+  background: var(--fd-bg-container) !important;
+  color: var(--fd-text-primary) !important;
+  border-color: var(--fd-border-color) !important;
+}
+[data-theme="dark"] .case-tip code,
+[data-theme="dark"] .viewer-tip code {
+  color: var(--fd-text-regular) !important;
+  background: var(--fd-bg-subtle) !important;
+}
+[data-theme="dark"] .mini-panel,
+[data-theme="dark"] .mini-popover,
+[data-theme="dark"] .progress-mini,
+[data-theme="dark"] .case-mini {
+  background: var(--fd-bg-container) !important;
+  color: var(--fd-text-primary) !important;
+  border-color: var(--fd-border-color) !important;
+}
+.lf-dnd-item .lf-dnd-text {
+  color: var(--fd-text-primary, #22262a);
+}
+
+.lf-control {
+  background: var(--fd-bg-container, rgba(255, 255, 255, 0.8));
+  box-shadow: var(--fd-shadow-md, 0 0 8px rgba(217, 217, 217, 0.7));
+}
+.lf-control-item,
+.lf-control-item-default,
+.lf-control-item-colorful {
+  color: var(--fd-text-primary, #474747);
+}
+.lf-control-item:hover,
+.lf-control-item-default:hover,
+.lf-control-item-colorful:hover {
+  background: var(--fd-bg-hover, #efefef);
+}
+
+/* ═══ 画布模式：拖拽面板 ═══
+ * 默认只显示图标，label 悬浮 tooltip 才显示
+ * 注意：不覆盖 .lf-dnd-shape 内部样式，让 LogicFlow 默认渲染图标
+ */
+.lf-dndpanel {
+  padding: 6px 3px;
+}
+.lf-dnd-item {
+  position: relative;
+  width: 42px;
+  padding: 4px 3px;
+  font-size: 12px;
+  border-radius: 6px;
+  cursor: grab;
+}
+.lf-dnd-item:hover {
+  background: rgba(48, 104, 236, 0.08);
+}
+/* label 默认隐藏，悬浮时作为 tooltip 浮在图标右侧 */
+.lf-dnd-item .lf-dnd-text {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 99;
+  padding: 2px 8px;
+  background: rgba(48, 104, 236, 0.95);
+  color: #fff;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: opacity 0.14s ease;
+}
+.lf-dnd-item:hover .lf-dnd-text {
+  opacity: 1;
+}
