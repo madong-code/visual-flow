@@ -67,7 +67,7 @@ class Flow {
       icon: JoinSvg
     },
     {
-      type: 'subProcess',
+      type: 'sub_process',
       label: '子流程',
       text: '子流程',
       icon: SubProcessSvg
@@ -278,11 +278,18 @@ class Flow {
     }
     this.lf.setDefaultEdgeType(defaultEdgeType)
     if(props.initDndPanel !== false && props.viewer !==true) {
+      // 归一化节点类型：去掉前缀、转小写下划线（camelCase / 下划线 / 是否带前缀均可匹配）
+      const normalizeType = (t: string): string =>
+        String(t || '')
+          .replace(props.typePrefix || '', '')
+          .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+          .toLowerCase()
       // 如果type相等，则替换属性，否则就追加
       const newDndPanel: Array<FDPatternItem> = [...this.defaultDndPanel]
       if(props.dndPanel && props.dndPanel.length > 0) {
         props.dndPanel.forEach((item: FDPatternItem) => {
-          const index = newDndPanel.findIndex((i) => i.type === item.type)
+          // 匹配规则：归一化后相等则视为同一节点（兼容 'subProcess'/'sub_process'/'ingenious:subProcess' 等写法）
+          const index = newDndPanel.findIndex((i) => normalizeType(i.type) === normalizeType(item.type))
           if(index > -1) {
             if(item.hide === true) {
               // 隐藏，则删除

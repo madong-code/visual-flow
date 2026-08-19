@@ -190,15 +190,21 @@ const emit = defineEmits<{
 const defaultDndPanelItems: FDPatternItem[] = [
   { type: 'task', text: '审批人', label: '审批人' },
   { type: 'custom', text: '自定义节点', label: '自定义节点' },
-  { type: 'subProcess', text: '子流程', label: '子流程' },
+  { type: 'sub_process', text: '子流程', label: '子流程' },
 ]
 
 const computedDndPanel = computed<FDPatternItem[]>(() => {
+  // 归一化节点类型：去掉前缀、转小写下划线（camelCase / 下划线 / 是否带前缀均可匹配）
+  const normalizeType = (t: string): string =>
+    String(t || '')
+      .replace(props.typePrefix || '', '')
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .toLowerCase()
   // 合并业务方自定义项 + 默认项，业务方同名 type 优先（保留 nodeClick 等自定义配置）
   const custom = props.dndPanel || []
   const merged = [...defaultDndPanelItems]
   for (const item of custom) {
-    const idx = merged.findIndex(m => m.type === item.type || m.type === item.type?.replace(props.typePrefix, ''))
+    const idx = merged.findIndex(m => normalizeType(m.type) === normalizeType(item.type))
     if (idx >= 0) {
       merged[idx] = { ...merged[idx], ...item }
     } else {
