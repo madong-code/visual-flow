@@ -7,6 +7,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# pnpm 项目锁文件（移除 npm 遗留锁文件）
+package-lock.json
+
 node_modules
 dist
 dist-ssr
