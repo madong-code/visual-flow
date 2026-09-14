@@ -166,6 +166,24 @@ const setHighLight = (data: FDHighLightType) =>{
       });
     })
   }
+  // 设置挂起节点state属性为suspended（加签/会签锚点等待协办，橙色虚线）
+  if(Array.isArray(data.suspended_node_names) && data.suspended_node_names.length) {
+    data.suspended_node_names.forEach(nodeId=>{
+      lf.getNodeModelById(nodeId)?.setProperties({
+        state: NodeStateEnum.suspended,
+      });
+    })
+  }
+  // 运行时协办组（加签/会签）：把 cosign 元数据注入节点 properties，供节点渲染徽标
+  if(data.node_progress) {
+    Object.entries(data.node_progress).forEach(([nodeId, progress]) => {
+      if(progress?.cosign) {
+        lf.getNodeModelById(nodeId)?.setProperties({
+          cosign: progress.cosign,
+        });
+      }
+    })
+  }
 }
 /**
  * 自定义渲染

@@ -35,16 +35,21 @@
   <!-- 普通任务节点卡片 -->
   <div
     v-else
-    :class="['ding-node-card', highlightClass, countersignClass]"
+    :class="['ding-node-card', highlightClass, countersignClass, { 'ding-node-card--suspended': isSuspended }]"
     @click="$emit('edit', node)"
   >
     <div class="ding-node-card__bar" :style="barStyle"></div>
     <div class="ding-node-card__header">
       <span class="ding-node-card__icon">{{ typeIcon }}</span>
       <span class="ding-node-card__title">{{ typeLabel }}</span>
+      <!-- 运行时协办角标：加签/会签办理中（如 '加签中 1/3'），优先于静态会签角标 -->
+      <span
+        v-if="cosignBadge"
+        class="ding-node-card__badge ding-node-card__badge--cosign"
+      >{{ cosignBadge }}</span>
       <!-- 会签角标：perform_type=ALL 时显示 并行会签/顺序会签 -->
       <span
-        v-if="countersignBadge"
+        v-else-if="countersignBadge"
         class="ding-node-card__badge"
         :class="`ding-node-card__badge--${countersign_type}`"
       >{{ countersignBadge }}</span>
@@ -59,17 +64,40 @@
         </button>
       </span>
     </div>
+    <!-- 挂起提示：锚点任务等待协办办结 -->
+    <div v-if="isSuspended" class="ding-node-card__suspended-tip">等待协办</div>
     <FDTooltip :title="node.name || '未命名节点'">
       <div class="ding-node-card__body">
         {{ node.name || '未命名节点' }}
       </div>
     </FDTooltip>
-    <!-- 成员列表：highLight.node_progress 存在时回显（已处理打勾 / 当前轮到高亮 / 未到灰色） -->
-    <div v-if="nodeProgressMembers.length" class="ding-node-card__members">
+    <!-- 会签人员：运行时协办组专属名单（标注发起人与办理状态，仅协办组节点显示） -->
+    <div v-if="cosignMembers.length" class="ding-node-card__cosign-members">
+      <div class="ding-node-card__cosign-title">
+        {{ cosignKindText }}人员{{ cosignInitiator ? `（由 ${cosignInitiator} 发起）` : '' }}
+      </div>
+      <div
+        v-for="m in cosignMembers"
+        :key="'cosign-' + m.id"
+        :class="['ding-node-card__member', { 'is-done': m.done, 'is-active': m.active, 'is-pending': m.pending && !m.done && !m.active }]"
+      >
+        <span class="ding-node-card__member-mark">
+          {{ m.done ? '✓' : (m.active ? '▶' : '·') }}
+        </span>
+        <span class="ding-node-card__member-name">{{ m.name }}</span>
+        <span v-if="cosignOrder === 'serial'" class="ding-node-card__member-seq">#{{ m.seq }}</span>
+      </div>
+      <div v-if="cosignComment" class="ding-node-card__cosign-comment" :title="cosignComment">
+        意见：{{ cosignComment }}
+      </div>
+    </div>
+    <!-- 成员列表：highLight.node_progress 存在时回显（已处理打勾 / 当前轮到高亮 / 未到灰色）；
+         存在协办组时由上方"会签人员"区块接管，避免名单重复 -->
+    <div v-if="nodeProgressMembers.length && !cosignMembers.length" class="ding-node-card__members">
       <div
         v-for="m in nodeProgressMembers"
         :key="m.id"
-        :class="['ding-node-card__member', { 'is-done': m.done, 'is-active': m.active }]"
+        :class="['ding-node-card__member', { 'is-done': m.done, 'is-active': m.active, 'is-pending': m.pending && !m.done && !m.active }]"
       >
         <span class="ding-node-card__member-mark">
           {{ m.done ? '✓' : (m.active ? '▶' : '·') }}
@@ -170,8 +198,8 @@ const countersignClass = computed(() => {
 })
 
 // ─── 成员进度回显（viewer 模式，来自 highLight.node_progress）──────────────
-// 任意节点可带：历史节点 done、进行中节点 active、会签节点完整列表
-// 存在则渲染成员列表（done 打勾 / active 当前轮到 / 其余未处理），不存在保持现状
+// 任意节点可带：历史节点 done、进行中节点 active、依次未轮到 pending、会签节点完整列表
+// 存在则渲染成员列表（done 打勾 / active 当前轮到 / pending 未轮到 / 其余未处理），不存在保持现状
 const nodeProgressMembers = computed(() => {
   const progress = props.highLight?.node_progress?.[props.node.id]
   if (!progress?.members?.length) return []
@@ -180,8 +208,50 @@ const nodeProgressMembers = computed(() => {
     name: m.name || m.id,
     done: !!m.done,
     active: !!m.active,
+    pending: !!m.pending,
   }))
 })
+
+// ─── 运行时协办组（加签/会签）回显 ────────────────────────────────────────
+// highLight.node_progress[id].cosign 存在时显示动态徽标（后端组装 label，如 '加签中 1/3'）
+const cosignBadge = computed(() => {
+  const cosign = props.highLight?.node_progress?.[props.node.id]?.cosign
+  if (!cosign) return ''
+  if (cosign.label) return cosign.label
+  // 兜底：无 label 时按元数据组装
+  const kindText = cosign.kind === 'countersign' ? '会签中' : '加签中'
+  if (cosign.total) return `${kindText} ${cosign.finished || 0}/${cosign.total}`
+  return kindText
+})
+
+// 锚点任务挂起（等待协办办结）
+const isSuspended = computed(() => {
+  const progress = props.highLight?.node_progress?.[props.node.id]
+  if (progress?.suspended) return true
+  const names = props.highLight?.suspended_node_names
+  return !!names?.includes(props.node.id)
+})
+
+// ─── 会签组专属名单（锚点卡片"会签人员"区块）────────────────────────────
+const cosignMeta = computed(() => props.highLight?.node_progress?.[props.node.id]?.cosign)
+
+const cosignMembers = computed(() => {
+  const members = cosignMeta.value?.members
+  if (!members?.length) return []
+  return members.map((m) => ({
+    id: m.id,
+    name: m.name || m.id,
+    seq: m.seq || 0,
+    done: !!m.done,
+    active: !!m.active,
+    pending: !!m.pending,
+  }))
+})
+
+const cosignKindText = computed(() => (cosignMeta.value?.kind === 'countersign' ? '会签' : '加签'))
+const cosignInitiator = computed(() => cosignMeta.value?.initiator || '')
+const cosignComment = computed(() => cosignMeta.value?.comment || '')
+const cosignOrder = computed(() => cosignMeta.value?.order || 'parallel')
 
 const barStyle = computed(() => {
   if (isActive.value && props.theme?.activeColor) {

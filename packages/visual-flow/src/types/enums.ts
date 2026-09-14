@@ -15,6 +15,7 @@ export enum ColorEnum {
 export enum NodeStateEnum {
   history = 'history',
   active = 'active',
+  suspended = 'suspended',
   normal = 'normal'
 }
 /**

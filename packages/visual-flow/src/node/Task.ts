@@ -12,6 +12,11 @@ class TaskModel extends RectResize.model {
     if((this.text && this.text.value == "") || !this.text) {
       this.text.value = "用户任务";
     }
+    // 运行时协办徽标（加签/会签）：文本后缀注入（仅 viewer 预览时由 highLight 注入 properties，不会落盘）
+    const cosignProps = this.properties.cosign as { label?: string } | undefined;
+    if (cosignProps?.label && this.text && !this.text.value.includes(`（${cosignProps.label}）`)) {
+      this.text.value = `${this.text.value}（${cosignProps.label}）`;
+    }
     // 从 properties 读取宽高，明确指定则用 properties 的，否则强制默认 120×40
     // （BaseNodeModel 默认 _height=80 会导致直接 this.height=40 被覆盖，必须无条件覆盖）
     const { width, height } = this.properties as { width?: number | string; height?: number | string };
@@ -36,6 +41,11 @@ class TaskModel extends RectResize.model {
       style.stroke = theme.historyColor || ColorEnum.historyColor;
     } else if(this.properties.state == NodeStateEnum.active) {
       style.stroke = theme.activeColor || ColorEnum.activeColor;
+    } else if(this.properties.state == NodeStateEnum.suspended) {
+      // 挂起（加签/会签等待协办）：橙色虚线描边
+      style.stroke = '#fa8c16';
+      style.strokeDasharray = '4 3';
+      style.strokeWidth = 2;
     } else {
       style.stroke = getCssVar('--fd-node-stroke', theme.nodeDefaultColor || ColorEnum.nodeDefaultColor);
     }

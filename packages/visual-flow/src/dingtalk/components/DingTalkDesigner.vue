@@ -925,34 +925,20 @@ function handleDeleteNode(node: DingNode) {
   } else {
     removeNode(treeData.value, node.id)
   }
-  // 清理空 branch：仅当 branches > 2 时才删除空 branch
+  // 清理空 branch：条件容器允许收缩到 1 条分支（>1 时清理空分支），fork 保持最少 2 条
   cleanupEmptyBranches(treeData.value)
+  // 条件容器分支被清空后自动解除容器（children 接续），避免出现 0 分支的空壳
+  dissolveEmptyConditionContainers(treeData.value)
   syncToGraph()
 }
 
 /**
  * 检查删除 target 后是否会让某个 2 条分支的条件/fork 容器出现"孤儿边"
  * 即 target 是某 branch.children 的首节点且没有 children（删了就变空）
+ * 条件容器允许收缩到 1 条分支，仅 fork 容器保留 2 分支删除保护
  */
 function willEmptyBranch(root: DingNode, targetId: string): boolean {
   function check(node: DingNode): boolean {
-    if (isConditionNode(node)) {
-      const cond = node as DingConditionNode
-      if (cond.branches.length === 2) {
-        for (const branch of cond.branches) {
-          if (
-            branch.children &&
-            branch.children.id === targetId &&
-            !branch.children.children
-          ) {
-            return true
-          }
-        }
-      }
-      for (const b of cond.branches) {
-        if (b.children && check(b.children)) return true
-      }
-    }
     if (isForkNode(node)) {
       const fork = node as DingForkNode
       if (fork.branches.length === 2) {
@@ -1254,14 +1240,15 @@ function removeNode(root: DingNode, targetId: string): boolean {
 
 /**
  * 清理空的 branch（条件/fork 容器的分支）
- * 规则：分支数 > 2 时空 branch 自动删除；= 2 时保留以保护最少 2 条边约束
+ * 规则：条件容器分支数 > 1 时空 branch 自动删除（允许收缩到 1 条分支）；
+ *       fork 容器保持 > 2（最少 2 条分支约束）
  */
 function cleanupEmptyBranches(root: DingNode | undefined) {
   if (!root) return
   function walk(node: DingNode) {
     if (isConditionNode(node)) {
       const cond = node as DingConditionNode
-      if (cond.branches.length > 2) {
+      if (cond.branches.length > 1) {
         cond.branches = cond.branches.filter(b => b.children !== undefined)
       }
       for (const b of cond.branches) {
@@ -1281,6 +1268,52 @@ function cleanupEmptyBranches(root: DingNode | undefined) {
     }
   }
   walk(root)
+}
+
+/**
+ * 解除分支被清空的条件容器（0 条分支）：把容器的 children 接续到容器所在位置
+ * 循环执行直到无变更（兼容嵌套容器连锁解除）
+ */
+function dissolveEmptyConditionContainers(root: DingNode | undefined) {
+  if (!root) return
+  let changed = true
+  while (changed) {
+    changed = false
+    if (walkDissolve(root)) changed = true
+  }
+
+  /** 在 parent 的直接子位置解除空条件容器；返回是否发生了解除 */
+  function walkDissolve(parent: DingNode): boolean {
+    let dissolved = false
+    // 位置 1：parent.children 是空条件容器
+    if (parent.children && isConditionNode(parent.children)) {
+      const cond = parent.children as DingConditionNode
+      if (cond.branches.length === 0) {
+        parent.children = cond.children
+        dissolved = true
+      }
+    }
+    // 位置 2：fork 分支 / joinChildren 中
+    if (isForkNode(parent)) {
+      const fork = parent as DingForkNode
+      for (const branch of fork.branches) {
+        if (branch.children && isConditionNode(branch.children)) {
+          const cond = branch.children as DingConditionNode
+          if (cond.branches.length === 0) {
+            branch.children = cond.children
+            dissolved = true
+          }
+        }
+        if (branch.children && walkDissolve(branch.children)) dissolved = true
+      }
+      if (fork.joinChildren) {
+        if (walkDissolve(fork.joinChildren)) dissolved = true
+      }
+    }
+    // 位置 3：继续递归 children 链
+    if (parent.children && walkDissolve(parent.children)) dissolved = true
+    return dissolved
+  }
 }
 
 /**

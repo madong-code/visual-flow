@@ -37,6 +37,29 @@ export declare type FDNodeProgressMember = {
   name: string; // 用户姓名（后端组装）
   done?: boolean; // 是否已完成（历史任务办理人）
   active?: boolean; // 当前轮到的办理人（进行中任务 / 顺序会签）
+  pending?: boolean; // 是否未轮到（依次协办模式排队中，灰色显示）
+}
+export declare type FDNodeCosignMember = {
+  id: string; // 用户ID
+  name: string; // 用户姓名（后端组装）
+  seq?: number; // 依次模式顺位号（从 1 开始，并行模式也有值但无意义）
+  done?: boolean; // 已办结
+  active?: boolean; // 办理中（并行待办理 / 依次轮到）
+  pending?: boolean; // 未轮到（依次模式排队）
+}
+/**
+ * 运行时协办组元数据（加签/会签，后端从协办表聚合）
+ */
+export declare type FDNodeCosign = {
+  kind?: 'add_sign' | 'countersign'; // 协办类型：加签 / 会签
+  mode?: 'back_to_me' | 'forward'; // 前加签=办结回到本节点终审 / 后加签=直接流转
+  order?: 'parallel' | 'serial'; // 并行 / 依次
+  total?: number; // 协办组总人数（含未轮到）
+  finished?: number; // 已办结人数
+  label?: string; // 后端组装徽标文案：如 '加签中 1/3'
+  initiator?: string; // 发起人姓名（协办记录 created_by）
+  comment?: string; // 发起意见
+  members?: Array<FDNodeCosignMember>; // 协办组专属名单（与节点办理人 members 区分）
 }
 /**
  * 高亮数据类型
@@ -45,15 +68,20 @@ export declare type FDHighLightType = {
   history_node_names?: Array<string>; // 历史节点名称
   history_edge_names?: Array<string>; // 历史边名称
   active_node_names?: Array<string>; // 活跃节点名称
+  suspended_node_names?: Array<string>; // 挂起节点名称（加签/会签等待协办的锚点）
   /**
    * 节点成员进度（可选）：key=节点 id，value=该节点办理人列表及完成状态
-   * 任意节点可带（历史节点 done、进行中节点 active）；会签节点额外带 type 区分并行/顺序
+   * 任意节点可带（历史节点 done、进行中节点 active、依次未轮到 pending）；
+   * 会签节点额外带 type 区分并行/顺序；
+   * 运行时加签/会签节点额外带 cosign 元数据与 suspended 挂起标记
    * 钉钉模式 NodeCard 存在时渲染成员列表回显，不存在时保持现状
    */
   node_progress?: {
     [nodeId: string]: {
       type?: 'PARALLEL' | 'SEQUENTIAL'; // 会签类型（仅会签节点）
       members: Array<FDNodeProgressMember>;
+      cosign?: FDNodeCosign; // 运行时协办组（加签/会签）
+      suspended?: boolean; // 锚点任务挂起（等待协办办结）
     }
   }
 }

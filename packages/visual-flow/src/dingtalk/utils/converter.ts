@@ -67,8 +67,8 @@ function buildChain(
   const outEdges = outEdgesMap.get(nodeId) || []
   const baseType = graphNode.type.replace(prefix, '')
 
-  // 判断是否为分支节点（decision 或 fork，且有多条出边）
-  if (baseType === 'decision' && outEdges.length > 1) {
+  // 判断是否为分支节点（decision 支持单条件：>=1 条出边即构建条件容器；fork 仍要求 >1）
+  if (baseType === 'decision' && outEdges.length >= 1) {
     return buildConditionNode(graphNode, outEdges, stopIds, nodeMap, outEdgesMap, allEdges, prefix, visited)
   }
 
@@ -111,13 +111,32 @@ function buildConditionNode(
   visited: Set<string>
 ): DingConditionNode {
   // 找到汇聚点（decision 走"公共可达节点"算法）
-  const convergence = findCommonConvergence(
-    outEdges.map(e => e.targetNodeId),
-    allEdges,
-    graphNode.id,
-    nodeMap,
-    prefix
-  )
+  // 单分支（1 个条件）无"公共"概念，汇聚算法会把第一个下游节点误判为汇聚点导致分支为空——
+  // 改为沿分支下游找第一个属于父级 stopIds 的节点作为汇聚点（嵌套容器场景），
+  // 顶层单分支找不到则置 null，由分支承载全部下游链
+  let convergence: string | null = null
+  if (outEdges.length > 1) {
+    convergence = findCommonConvergence(
+      outEdges.map(e => e.targetNodeId),
+      allEdges,
+      graphNode.id,
+      nodeMap,
+      prefix
+    )
+  } else if (outEdges.length === 1 && parentStopIds.size > 0) {
+    const outMap = buildOutEdgesMap(allEdges)
+    const guard = new Set<string>([graphNode.id])
+    let cursor: string | undefined = outEdges[0].targetNodeId
+    while (cursor && !guard.has(cursor)) {
+      if (parentStopIds.has(cursor)) {
+        convergence = cursor
+        break
+      }
+      guard.add(cursor)
+      const nextEdges = outMap.get(cursor) || []
+      cursor = nextEdges[0]?.targetNodeId
+    }
+  }
 
   // 构建各分支
   const branchStopIds = new Set(parentStopIds)

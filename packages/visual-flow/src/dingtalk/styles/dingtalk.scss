@@ -222,6 +222,24 @@
     &--SEQUENTIAL {
       background-color: #fa8c16;
     }
+
+    // 运行时协办角标（加签/会签办理中）：橙色，与静态会签角标区分
+    &--cosign {
+      background-color: #fa8c16;
+    }
+  }
+
+  // 挂起提示（锚点任务等待协办办结）
+  &__suspended-tip {
+    margin: 0 12px 4px 14px;
+    padding: 1px 8px;
+    width: fit-content;
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #fa8c16;
+    background: rgba(250, 140, 22, 0.1);
+    border: 1px solid rgba(250, 140, 22, 0.35);
   }
 
   // 会签成员列表（highLight.countersignProgress 回显）
@@ -279,6 +297,46 @@
         color: #fff;
       }
     }
+
+    // 依次协办未轮到：灰色浅显
+    &.is-pending {
+      opacity: 0.55;
+    }
+  }
+
+  // 会签组专属名单（"会签人员"区块，区分于节点办理人列表）
+  &__cosign-members {
+    margin: 0 12px 10px 14px;
+    padding: 6px 8px;
+    border: 1px dashed var(--ding-border, #e4e4e7);
+    border-radius: 6px;
+    background-color: rgba(250, 140, 22, 0.04);
+
+    // 依次模式顺位号
+    .ding-node-card__member-seq {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--ding-text-placeholder, #a1a1aa);
+    }
+  }
+
+  &__cosign-title {
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #fa8c16;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__cosign-comment {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--ding-text-secondary, #71717a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   // 会签卡片修饰（定义在高亮状态之前：active/history 描边优先于会签描边）
@@ -303,6 +361,13 @@
       background-color: var(--ding-history-color);
     }
     box-shadow: 0 0 0 2px var(--ding-history-color), var(--ding-shadow);
+  }
+
+  // 运行时协办挂起卡片（等待协办办结）：橙色虚线描边。
+  // 置于 active/history 之后：锚点节点同时处于 active 与 suspended 时，挂起语义优先展示
+  &--suspended {
+    box-shadow: 0 0 0 1.5px rgba(250, 140, 22, 0.65), var(--ding-shadow);
+    border-style: dashed;
   }
 }
 
