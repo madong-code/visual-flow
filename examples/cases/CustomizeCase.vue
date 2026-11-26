@@ -54,7 +54,7 @@
           <div class="tips">
             <p>· <b>审批人</b>：内置 task，改用自定义表单</p>
             <p>· <b>自定义节点</b>：自定义表单 + nodeClick 拦截</p>
-            <p>· <b>子流程</b>：内置 subProcess</p>
+            <p>· <b>子流程</b>：内置 sub_process</p>
             <p>· <b>我的按钮</b>：control 新增的自定义工具栏</p>
           </div>
         </div>
@@ -130,7 +130,7 @@ const dndPanel = computed<FDPatternItem[]>(() => {
       },
     },
     {
-      type: 'subProcess',
+      type: 'sub_process',
       text: '子流程',
       label: '子流程',
     },

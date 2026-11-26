@@ -68,7 +68,7 @@ const highLightData = ref<FDHighLightType>()
 //         console.log('start', event)
 //       }
 //     },{
-//       type: 'subProcess',
+//       type: 'sub_process',
 //       sort: 100,
 //       drawerTitle: '自定义子流程节点属性',
 //       form: {

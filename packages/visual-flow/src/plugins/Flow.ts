@@ -288,7 +288,7 @@ class Flow {
       const newDndPanel: Array<FDPatternItem> = [...this.defaultDndPanel]
       if(props.dndPanel && props.dndPanel.length > 0) {
         props.dndPanel.forEach((item: FDPatternItem) => {
-          // 匹配规则：归一化后相等则视为同一节点（兼容 'subProcess'/'sub_process'/'ingenious:subProcess' 等写法）
+          // 匹配规则：归一化后相等则视为同一节点（统一小写 snake_case，兼容历史 'subProcess'/'ingenious:subProcess' 写法）
           const index = newDndPanel.findIndex((i) => normalizeType(i.type) === normalizeType(item.type))
           if(index > -1) {
             if(item.hide === true) {

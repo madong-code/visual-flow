@@ -105,7 +105,7 @@ class SubProcessView extends RectResize.view {
 }
 
 export default {
-  type: "subProcess",
+  type: "sub_process",
   view: SubProcessView,
   model: SubProcessModel,
 };
