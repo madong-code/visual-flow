@@ -1,4 +1,19 @@
 import { FDFormType } from "../types";
+import { ReapplyModeEnum } from "../types/enums";
+import {
+  castAddSignMaxRounds,
+  collabModeWrites,
+  omitAddSignMaxRounds,
+  omitAllowRecall,
+  showAddSignRounds,
+  showCollabGroup,
+  validateAddSignMaxRounds,
+  validateCallbackName,
+  validateCollabMode,
+  validateExpireTime,
+  validateReminderRepeat,
+  validateReminderTime,
+} from "./task-properties";
 
 /**
  * 开始节点表单元数据
@@ -141,23 +156,6 @@ export const task:FDFormType = {
       placeholder: '请输入候选用户处理类'
     }
   }, {
-    name: "task_type",
-    label: "任务类型",
-    component: 'Select',
-    componentProps: {
-      placeholder: '请选择任务类型',
-      options: [
-        {
-          label: '主办',
-          value: 'Major'
-        },
-        {
-          label: '协办',
-          value: 'Aidant'
-        }
-      ]
-    }
-  }, {
     name: "perform_type",
     label: "参与类型",
     component: 'Select',
@@ -202,6 +200,85 @@ export const task:FDFormType = {
       placeholder: '请输入会签完成条件'
     }
   }, {
+    name: "reapply_mode",
+    label: "退回发起人后的重提方式",
+    component: 'Select',
+    defaultValue: ReapplyModeEnum.normal,
+    helpMessage: '前面已审批的节点不再重复审批；审批人按返回节点规则确定。',
+    componentProps: {
+      placeholder: '请选择退回发起人后的重提方式',
+      options: [
+        {
+          label: '按流程重新审批',
+          value: ReapplyModeEnum.normal
+        },
+        {
+          label: '直接返回本节点',
+          value: ReapplyModeEnum.returnToSource
+        }
+      ]
+    }
+  }, {
+    name: "collab_mode",
+    label: "办理协同",
+    component: 'Select',
+    defaultValue: 'none',
+    helpMessage: '无＝不加人（缺省）；后加签＝办结时指定后继在本节点接力，无人再点才流出；动态会签＝任务挂起，运行期拉人收意见，收齐后主办再拍板。后加签与动态会签互斥。',
+    show: showCollabGroup,
+    multiWrite: collabModeWrites,
+    validate: validateCollabMode,
+    componentProps: {
+      placeholder: '请选择办理协同',
+      options: [
+        {
+          label: '无（缺省）',
+          value: 'none'
+        },
+        {
+          label: '后加签（接力）',
+          value: 'afterSign'
+        },
+        {
+          label: '动态会签（征询）',
+          value: 'dynamicCountersign'
+        }
+      ]
+    }
+  }, {
+    name: "add_sign_max_rounds",
+    label: "后加签轮次上限",
+    component: 'Input',
+    defaultValue: 0,
+    helpMessage: '0＝不限轮次；超出上限时加签提交报错，不强制放行。',
+    show: showAddSignRounds,
+    omit: omitAddSignMaxRounds,
+    validate: validateAddSignMaxRounds,
+    cast: castAddSignMaxRounds,
+    componentProps: {
+      placeholder: '不小于 0 的整数，0＝不限轮次'
+    }
+  }, {
+    name: "allow_recall",
+    label: "允许已办撤回",
+    component: 'Select',
+    defaultValue: false,
+    helpMessage: '开启后办理人可在下游未办理前撤回自己刚办结的任务并重办（原记录保留，新行重办）。',
+    show: showCollabGroup,
+    omit: omitAllowRecall,
+    componentProps: {
+      placeholder: '请选择是否允许已办撤回',
+      options: [
+        {
+          label: '否',
+          value: false
+        },
+        {
+          label: '是',
+          value: true
+        }
+      ]
+    }
+  }, {
     name: "action_btns",
     label: "操作按钮",
     component: 'Input',
@@ -216,6 +293,7 @@ export const task:FDFormType = {
     name: "reminder_time",
     label: "提醒时间",
     component: 'Input',
+    validate: validateReminderTime,
     componentProps: {
       placeholder: '请输入提醒时间'
     }
@@ -223,6 +301,7 @@ export const task:FDFormType = {
     name: "reminder_repeat",
     label: "重复提醒间隔",
     component: 'Input',
+    validate: validateReminderRepeat,
     componentProps: {
       placeholder: '请输入重复提醒间隔'
     }
@@ -230,6 +309,7 @@ export const task:FDFormType = {
     name: "expire_time",
     label: "期待完成时间",
     component: 'Input',
+    validate: validateExpireTime,
     componentProps: {
       placeholder: '请输入期待完成时间'
     }
@@ -254,6 +334,7 @@ export const task:FDFormType = {
     name: "callback",
     label: "回调处理",
     component: 'Input',
+    validate: validateCallbackName,
     componentProps: {
       placeholder: '请输入回调处理'
     }

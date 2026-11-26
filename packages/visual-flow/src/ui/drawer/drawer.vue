@@ -1,7 +1,7 @@
 <template>
   <FDDrawer :visible="visible" :title="mTitle" :width="widthStr" :show-footer="false" @cancel="visible=false">
     <FDSchemaForm
-      :form-items="form.formItems"
+      :form-items="visibleFormItems"
       :model="formState"
       :label-width="form.labelWidth || '120px'"
       :render-context="currentData"
@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { computed, PropType, reactive, ref, watch } from 'vue';
 import { FDDrawer, FDSchemaForm } from '../fd';
-import { FDFormType } from '../../types';
+import { FDFormItemType, FDFormType } from '../../types';
 
 const visible = ref(false)
 const props = defineProps({
@@ -40,6 +40,21 @@ const widthStr = computed(() => {
 const form = ref<FDFormType>({} as any)
 const currentData = ref()
 let watchMap: any = {}
+// 条件显隐：item.show(formState)===false 的项不渲染（与 FDSchemaForm 过滤规则一致）
+const visibleFormItems = computed(() =>
+  (form.value?.formItems || []).filter(item => !item.show || item.show(formState))
+)
+// 写回防护：multiWrite 虚键 / 隐藏项 / omit 缺省语义不在画布抽屉直接写 properties，避免脏键
+function canDirectWrite(item: FDFormItemType): boolean {
+  if (item.multiWrite) {
+    // eslint-disable-next-line no-console
+    console.warn(`[FlowDesigner] 画布抽屉暂不支持虚拟键「${item.name}」直接写回（需翻译为引擎键写集），已跳过`)
+    return false
+  }
+  if (item.show && !item.show(formState)) return false
+  if (item.omit?.(formState[item.name], formState)) return false
+  return true
+}
 defineExpose({
   show(e: any){
     currentData.value = e;
@@ -69,8 +84,8 @@ defineExpose({
           } else if(item.name == 'display_name') {
             // 如果为显示名称，则修改节点显示名称
             lf.updateText(formState.name, n);
-          } else {
-            // 务属性变化=>修改节点属性
+          } else if(canDirectWrite(item)) {
+            // 业务属性变化=>修改节点属性（multiWrite/隐藏项/omit 缺省语义跳过，避免脏键）
             lf.setProperties(formState.name, {
               [item.name]: n,
             });
@@ -84,8 +99,8 @@ defineExpose({
             // 如果为显示名称，则修改节点显示名称
             const lf = currentData.value.lf
             lf.updateText(formState.name, n);
-          } else {
-            // 务属性变化=>修改节点属性
+          } else if(canDirectWrite(item)) {
+            // 业务属性变化=>修改节点属性（multiWrite/隐藏项/omit 缺省语义跳过，避免脏键）
             const lf = currentData.value.lf
             lf.setProperties(formState.name, {
               [item.name]: n,

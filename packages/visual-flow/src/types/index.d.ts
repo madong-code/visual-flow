@@ -123,7 +123,17 @@ export declare type FDFormItemType = {
   formItemProps?: any;
   // 默认值
   defaultValue?: any;
-} 
+  // 条件显隐：返回 false 时表单隐藏该项，写回时按"删键"处理
+  show?: (model: Record<string, any>) => boolean;
+  // 写回前判空：返回 true 时不写回（删键），如空值/0/false 等缺省语义
+  omit?: (value: any, model: Record<string, any>) => boolean;
+  // 写回前校验：返回错误文案（或词条 key）时拦写并提示
+  validate?: (value: any, model: Record<string, any>) => string | undefined;
+  // 一值写多键：办理协同三档等虚拟键翻译为引擎键写集
+  multiWrite?: (value: any, model: Record<string, any>) => Array<{ key: string; value?: any; remove?: boolean }>;
+  // 写回前换型：如文本框里的整数字面量 → Number
+  cast?: (value: any) => any;
+}
 /**
  * 控制面板数据类型
  */

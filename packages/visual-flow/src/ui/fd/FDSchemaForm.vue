@@ -1,7 +1,7 @@
 <template>
-  <FDForm v-if="formItems?.length" :label-width="labelWidth">
+  <FDForm v-if="items.length" :label-width="labelWidth">
     <FDFormItem
-      v-for="item in formItems"
+      v-for="item in items"
       :key="item.name"
       :label="item.helpMessage && item.helpMessage.length ? undefined : item.label"
     >
@@ -33,7 +33,10 @@
  * canvas 抽屉 / dingtalk 编辑抽屉 / dingtalk 流程弹窗三处共用，
  * 保证双模式内置表单外观与能力（Input/Select/slot/render/helpMessage）完全一致。
  * model 为外部 reactive 对象，直接按 item.name 读写（设计器场景无校验需求）。
+ *
+ * 条件显隐（item.show）在这里统一生效：三处共用本渲染器的表单都不必各写一遍隐藏规则。
  */
+import { computed } from 'vue'
 import FDForm from './FDForm.vue'
 import FDFormItem from './FDFormItem.vue'
 import FDInput from './FDInput.vue'
@@ -42,7 +45,7 @@ import FDTooltip from './FDTooltip.vue'
 import QuestionSvg from '../../assets/question.svg'
 import type { FDFormItemType } from '../../types'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   formItems?: FDFormItemType[]
   model: Record<string, any>
   labelWidth?: string
@@ -50,4 +53,10 @@ withDefaults(defineProps<{
 }>(), {
   labelWidth: '120px'
 })
+
+const items = computed(() =>
+  (props.formItems || [])
+    // 条件显隐：item.show(model) === false 的项不渲染
+    .filter((item) => !item.show || item.show(props.model))
+)
 </script>
