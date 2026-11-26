@@ -26,6 +26,13 @@
     <div class="ding-condition-group__header">
       <span class="ding-condition-group__title">合并节点</span>
     </div>
+    <!-- join 删除：钉钉模式连线两端 fork/join 必须同时存在，删除 join 联动移除整个 fork 并行容器 -->
+    <button
+      v-if="!viewer && canDelete"
+      class="ding-condition-group__delete"
+      title="删除（联动移除整个并行分支组）"
+      @click.stop="$emit('delete', node)"
+    >&times;</button>
     <div class="ding-join-marker__inner">
       <span class="ding-join-marker__dot"></span>
       <span class="ding-join-marker__name">{{ node.name || '合并点' }}</span>
@@ -142,7 +149,7 @@ const typeLabel = computed(() => {
   switch (baseType.value) {
     case 'task': return props.depth === 1 ? '申请人' : '审批人'
     case 'custom': return '自定义节点'
-    case 'subProcess': return '子流程'
+    case 'sub_process': return '子流程'
     default: return '任务'
   }
 })
@@ -151,7 +158,7 @@ const typeIcon = computed(() => {
   switch (baseType.value) {
     case 'task': return '✓'
     case 'custom': return '★'
-    case 'subProcess': return '▣'
+    case 'sub_process': return '▣'
     default: return '●'
   }
 })

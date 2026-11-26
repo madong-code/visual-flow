@@ -107,7 +107,7 @@ export interface FDEventCenter {
  */
 export interface FDDesignerAPI {
   // ─── 节点查询 ───────────────────────────────────────────
-  /** 按 id 查找节点（含 start/end/task/custom/subProcess/condition/fork/join） */
+  /** 按 id 查找节点（含 start/end/task/custom/sub_process/condition/fork/join） */
   getNodeDataById(id: string): FDNodeData | null
   /** 按 properties.name 查找节点（vben5 base-form 习惯） */
   getNodeDataByName(name: string): FDNodeData | null

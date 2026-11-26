@@ -15,7 +15,7 @@ export const DEFAULT_FLOW_NODES: GraphNode[] = [
     type: 'ingenious:start',
     x: 280,
     y: 280,
-    properties: { width: 120, height: 80 },
+    properties: { width: 120, height: 40 },
     text: { x: 280, y: 320, value: '开始' },
   },
   {
@@ -25,7 +25,7 @@ export const DEFAULT_FLOW_NODES: GraphNode[] = [
     y: 280,
     properties: {
       width: 120,
-      height: 80,
+      height: 40,
       // 发起申请节点：assignee = "applicant"（引擎解析为发起人）
       assignee: 'applicant',
       task_type: 'Major',
@@ -39,7 +39,7 @@ export const DEFAULT_FLOW_NODES: GraphNode[] = [
     type: 'ingenious:end',
     x: 680,
     y: 280,
-    properties: { width: 120, height: 80 },
+    properties: { width: 120, height: 40 },
     text: { x: 680, y: 320, value: '结束' },
   },
 ]

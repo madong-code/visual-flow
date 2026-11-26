@@ -113,6 +113,7 @@ import NodeChain from './NodeChain.vue'
 import ControlPanel from './ControlPanel.vue'
 import { FDModal, FDDrawer, FDTextarea, FDSchemaForm, FDJsonViewer, FDMessage } from '../../ui/fd'
 import * as schema from '../../plugins/schema'
+import { decidePropertyWrite, deriveCollabMode, isCountersignNode, normalizeReapplyMode, isInvalidReapplyMode } from '../../plugins/task-properties'
 import '../styles/dingtalk.scss'
 
 const props = defineProps({
@@ -606,7 +607,7 @@ function normalizeNodeType(rawType: string): string {
   if (rawType === 'condition') return `${prefix}decision`
   if (rawType === 'fork') return `${prefix}fork`
   if (rawType === 'join') return `${prefix}join`
-  // 其他类型（task/start/end/custom/subProcess 等）通常已带 prefix，原样返回
+  // 其他类型（task/start/end/custom/sub_process 等）通常已带 prefix，原样返回
   if (rawType.startsWith(prefix)) return rawType
   // 兜底：未识别的内部表示，自动补 prefix（保守做法）
   return `${prefix}${rawType}`
@@ -900,7 +901,8 @@ function canDeleteNode(node: DingNode): boolean {
  * - 并行容器：调用 removeForkContainerById 把 joinChildren 接续到所在位置
  *
  * 额外保护：
- * - 条件/fork 容器只有 2 条分支时，禁止删除会让分支变空的 task（避免"孤儿边"）
+ * - 条件分支允许空分支（直通路径），不拦截删除
+ * - 并行分支（fork）只有 2 条分支时，禁止删除会让分支变空的 task（避免空并行）
  */
 function handleDeleteNode(node: DingNode) {
   if (!treeData.value) return
@@ -912,33 +914,44 @@ function handleDeleteNode(node: DingNode) {
     return
   }
   if (baseType === 'start' || baseType === 'end') return
-  // 仅 2 条分支时禁止删 task（避免出现孤儿边）
+  // 并行分支仅 2 条时禁止删 task（避免出现空并行）；条件分支允许空分支
   if (willEmptyBranch(treeData.value, node.id)) {
     // eslint-disable-next-line no-console
-    console.warn('[DingTalkDesigner] 分支只有 2 条，不允许删除会让分支变空的任务：', node.id)
+    console.warn('[DingTalkDesigner] 并行分支只有 2 条，不允许删除会让分支变空的任务：', node.id)
     return
   }
   if (isConditionNode(node)) {
     removeConditionContainerById(treeData.value, node.id)
   } else if (isForkNode(node)) {
     removeForkContainerById(treeData.value, node.id)
+  } else if (baseType === 'join') {
+    // 钉钉模式连线两端 fork/join 必须同时存在：删除 join（合并节点）时联动移除整个 fork 并行容器
+    removeForkContainerByJoinId(treeData.value, node.id)
   } else {
     removeNode(treeData.value, node.id)
   }
-  // 清理空 branch：条件容器允许收缩到 1 条分支（>1 时清理空分支），fork 保持最少 2 条
+  // 清理空 branch：仅当分支数 > 2 时才删除空 branch（2 条分支时空分支保留为直通路径，容器不解体）
   cleanupEmptyBranches(treeData.value)
-  // 条件容器分支被清空后自动解除容器（children 接续），避免出现 0 分支的空壳
-  dissolveEmptyConditionContainers(treeData.value)
   syncToGraph()
 }
 
 /**
- * 检查删除 target 后是否会让某个 2 条分支的条件/fork 容器出现"孤儿边"
+ * 检查删除 target 后是否会让某个 2 条分支的并行（fork）容器出现空分支
  * 即 target 是某 branch.children 的首节点且没有 children（删了就变空）
- * 条件容器允许收缩到 1 条分支，仅 fork 容器保留 2 分支删除保护
+ *
+ * 条件分支（condition）允许空分支（直通路径），不在此拦截；
+ * 仅并行分支（fork）保留此约束，避免空并行路径。
  */
 function willEmptyBranch(root: DingNode, targetId: string): boolean {
   function check(node: DingNode): boolean {
+    // 条件分支：允许空分支（直通路径），仅递归检查嵌套
+    if (isConditionNode(node)) {
+      const cond = node as DingConditionNode
+      for (const b of cond.branches) {
+        if (b.children && check(b.children)) return true
+      }
+    }
+    // 并行分支：保留原有约束（2 条时禁止删空）
     if (isForkNode(node)) {
       const fork = node as DingForkNode
       if (fork.branches.length === 2) {
@@ -1011,6 +1024,28 @@ function handleEditNode(node: DingNode) {
   for (const f of editFormFields.value) {
     if (f.name === 'name' || f.name === 'display_name') continue
     editFormData[f.name] = node.properties?.[f.name] ?? f.defaultValue ?? ''
+  }
+  // 协同两枚引擎键回填（非表单项，供 collab_mode 回显派生使用）
+  ;(editFormData as any).allow_add_sign = node.properties?.allow_add_sign === true
+  ;(editFormData as any).dynamic_countersign = node.properties?.dynamic_countersign === true
+  // reapply_mode 缺省/空值后端一律按 NORMAL 处理，回填时同口径归一，避免把历史空串写回
+  if (editFormFields.value.some(f => f.name === 'reapply_mode')) {
+    if (isInvalidReapplyMode(editFormData.reapply_mode)) {
+      // 非法配置保留原值并提示，绝不归一成 NORMAL 写回流程定义
+      FDMessage.error(`节点属性 reapply_mode 值无效：${editFormData.reapply_mode}，请改为 NORMAL 或 RETURN_TO_SOURCE`)
+    } else {
+      editFormData.reapply_mode = normalizeReapplyMode(editFormData.reapply_mode)
+    }
+  }
+  // 办理协同三档回显派生：互斥脏态红错拦写。
+  // 钉钉模式暂只做会签节点隐藏（无画布 graphModel，start 后继判据待钉钉树结构专案）——引擎解析闸兜底
+  if (editFormFields.value.some(f => f.name === 'collab_mode')) {
+    editFormData.collab_mode = deriveCollabMode(editFormData)
+    if (editFormData.collab_mode === '') {
+      FDMessage.error('后加签与动态会签互斥，请选择其一')
+    }
+    // editFormData 键类型是 string，这里必须落布尔（showCollabGroup 判严格 !== true）；投射收敛在这一处
+    (editFormData as any).__collabHidden = isCountersignNode(node.properties)
   }
 
   // emit 与画布模式 lf.eventCenter.on('node:click') 拿到的签名一致，
@@ -1240,15 +1275,14 @@ function removeNode(root: DingNode, targetId: string): boolean {
 
 /**
  * 清理空的 branch（条件/fork 容器的分支）
- * 规则：条件容器分支数 > 1 时空 branch 自动删除（允许收缩到 1 条分支）；
- *       fork 容器保持 > 2（最少 2 条分支约束）
+ * 规则：分支数 > 2 时空 branch 自动删除；= 2 时保留（条件分支保留空分支作为直通路径，并行分支保留以防误删）
  */
 function cleanupEmptyBranches(root: DingNode | undefined) {
   if (!root) return
   function walk(node: DingNode) {
     if (isConditionNode(node)) {
       const cond = node as DingConditionNode
-      if (cond.branches.length > 1) {
+      if (cond.branches.length > 2) {
         cond.branches = cond.branches.filter(b => b.children !== undefined)
       }
       for (const b of cond.branches) {
@@ -1268,52 +1302,6 @@ function cleanupEmptyBranches(root: DingNode | undefined) {
     }
   }
   walk(root)
-}
-
-/**
- * 解除分支被清空的条件容器（0 条分支）：把容器的 children 接续到容器所在位置
- * 循环执行直到无变更（兼容嵌套容器连锁解除）
- */
-function dissolveEmptyConditionContainers(root: DingNode | undefined) {
-  if (!root) return
-  let changed = true
-  while (changed) {
-    changed = false
-    if (walkDissolve(root)) changed = true
-  }
-
-  /** 在 parent 的直接子位置解除空条件容器；返回是否发生了解除 */
-  function walkDissolve(parent: DingNode): boolean {
-    let dissolved = false
-    // 位置 1：parent.children 是空条件容器
-    if (parent.children && isConditionNode(parent.children)) {
-      const cond = parent.children as DingConditionNode
-      if (cond.branches.length === 0) {
-        parent.children = cond.children
-        dissolved = true
-      }
-    }
-    // 位置 2：fork 分支 / joinChildren 中
-    if (isForkNode(parent)) {
-      const fork = parent as DingForkNode
-      for (const branch of fork.branches) {
-        if (branch.children && isConditionNode(branch.children)) {
-          const cond = branch.children as DingConditionNode
-          if (cond.branches.length === 0) {
-            branch.children = cond.children
-            dissolved = true
-          }
-        }
-        if (branch.children && walkDissolve(branch.children)) dissolved = true
-      }
-      if (fork.joinChildren) {
-        if (walkDissolve(fork.joinChildren)) dissolved = true
-      }
-    }
-    // 位置 3：继续递归 children 链
-    if (parent.children && walkDissolve(parent.children)) dissolved = true
-    return dissolved
-  }
 }
 
 /**
@@ -1360,6 +1348,34 @@ function removeConditionContainerById(root: DingNode, containerId: string): bool
     return removeConditionContainerById(root.children, containerId)
   }
   return false
+}
+
+/**
+ * 按 join 节点 id 删除整个 fork 容器：
+ * join 节点本身不直接挂在 fork 容器上（通过 fork.joinId 关联），先反查所属 fork 容器再整体移除
+ */
+function removeForkContainerByJoinId(root: DingNode, joinNodeId: string): boolean {
+  function findFork(node: DingNode): DingForkNode | null {
+    if (isForkNode(node)) {
+      const fork = node as DingForkNode
+      if (fork.joinId === joinNodeId) return fork
+      for (const b of fork.branches) {
+        if (b.children) {
+          const found = findFork(b.children)
+          if (found) return found
+        }
+      }
+      if (fork.joinChildren) {
+        const found = findFork(fork.joinChildren)
+        if (found) return found
+      }
+    }
+    if (node.children) return findFork(node.children)
+    return null
+  }
+  const fork = findFork(root)
+  if (!fork) return false
+  return removeForkContainerById(root, fork.id)
 }
 
 /**
@@ -1482,7 +1498,7 @@ function getDefaultName(nodeType: string): string {
   switch (baseType) {
     case 'task': return '审批人'
     case 'custom': return '自定义节点'
-    case 'subProcess': return '子流程'
+    case 'sub_process': return '子流程'
     default: return '新节点'
   }
 }
@@ -1500,10 +1516,17 @@ const editFormData = reactive<Record<string, string>>({
   candidate_users: '',
   candidate_groups: '',
   candidate_handler: '',
-  task_type: '',
   perform_type: '',
   countersign_type: '',
   countersign_completion_condition: '',
+  // 协同三档虚键（落盘翻译成 allow_add_sign / dynamic_countersign，见 task-properties.collabModeWrites）
+  collab_mode: '',
+  reapply_mode: '',
+  add_sign_max_rounds: '',
+  allow_recall: '',
+  // 协同两枚引擎键（非表单项，回填供 collab_mode 回显派生使用，布尔值）
+  allow_add_sign: '',
+  dynamic_countersign: '',
   action_btns: '',
   callback: '',
   reminder_time: '',
@@ -1530,7 +1553,7 @@ const editPanelTitle = computed(() => {
     case 'end': return '编辑结束节点'
     case 'task': return '编辑审批节点'
     case 'custom': return '编辑自定义节点'
-    case 'subProcess': return '编辑子流程'
+    case 'sub_process': return '编辑子流程'
     case 'condition': return '编辑条件分支（决策配置）'
     case 'fork': return '编辑并行分支'
     default: return '编辑节点'
@@ -1543,7 +1566,7 @@ const schemaByType: Record<string, FDFormType> = {
   task: schema.task,
   condition: schema.decision,
   custom: schema.custom,
-  subProcess: schema.subProcess,
+  sub_process: schema.subProcess,
   start: schema.start,
   end: schema.end,
 }
@@ -1613,7 +1636,24 @@ function applyEditFormToTarget() {
     }
     for (const f of fields) {
       if (f.name === 'name' || f.name === 'display_name') continue
-      nextProps[f.name] = editFormData[f.name]
+      const decision = decidePropertyWrite(f, editFormData[f.name], editFormData)
+      // skip：非法值不写，nextProps 由原 properties 展开而来，跳过即保持定义里的原值
+      if (decision.kind === 'skip') {
+        if (decision.error) FDMessage.error(decision.error)
+        continue
+      }
+      if (decision.kind === 'remove') {
+        delete nextProps[f.name]
+        continue
+      }
+      if (decision.kind === 'writes') {
+        decision.writes.forEach(w => {
+          if (w.remove) delete nextProps[w.key]
+          else nextProps[w.key] = w.value
+        })
+        continue
+      }
+      nextProps[f.name] = decision.value
     }
     editingNode.value.properties = nextProps
   }

@@ -64,7 +64,7 @@ function getIconClass(item: FDPatternItem) {
   switch (baseType) {
     case 'task': return 'ding-node-selector__item__icon--task'
     case 'custom': return 'ding-node-selector__item__icon--custom'
-    case 'subProcess': return 'ding-node-selector__item__icon--subprocess'
+    case 'sub_process': return 'ding-node-selector__item__icon--subprocess'
     default: return 'ding-node-selector__item__icon--task'
   }
 }
@@ -75,7 +75,7 @@ function getIconText(item: FDPatternItem) {
   switch (baseType) {
     case 'task': return '\u2713'
     case 'custom': return '\u2605'
-    case 'subProcess': return '\u25A3'
+    case 'sub_process': return '\u25A3'
     default: return '\u2713'
   }
 }
@@ -87,7 +87,7 @@ function getDefaultLabel(item: FDPatternItem) {
   switch (baseType) {
     case 'task': return '审批节点'
     case 'custom': return '自定义节点'
-    case 'subProcess': return '子流程'
+    case 'sub_process': return '子流程'
     default: return item.type
   }
 }
