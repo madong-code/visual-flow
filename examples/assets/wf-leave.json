@@ -32,7 +32,7 @@
       "y": 280,
       "properties": {
         "width": 120, "height": 40,
-        "assignment_handler": "com.mldong.config.DeptAssignmentHandler",
+        "assignment_handler": "DeptAssignmentHandler",
         "task_type": "Major",
         "perform_type": "ANY",
         "auto_execute": "N"
@@ -53,7 +53,7 @@
       "y": 100,
       "properties": {
         "width": 120, "height": 40,
-        "assignment_handler": "com.mldong.config.HrAssignmentHandler",
+        "assignment_handler": "HrAssignmentHandler",
         "task_type": "Major",
         "perform_type": "ANY",
         "auto_execute": "N"
@@ -67,7 +67,7 @@
       "y": 460,
       "properties": {
         "width": 120, "height": 40,
-        "assignment_handler": "com.mldong.config.BossAssignmentHandler",
+        "assignment_handler": "BossAssignmentHandler",
         "task_type": "Major",
         "perform_type": "ANY",
         "auto_execute": "N"
