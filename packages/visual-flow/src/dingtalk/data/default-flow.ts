@@ -4,7 +4,7 @@ import type { GraphNode, GraphEdge } from '../types'
  * 默认流程初始化数据（标准图数据格式，与 examples/assets/wf-leave.json 同构）
  *
  * 结构：start → apply(发起申请) → end
- * 依据 jeeflow-spec（docs/guide/02-flow-definition.md §2.1）：
+ * 依据 Ingenious 流程定义规范：
  *   start 后第一个任务节点必须是"发起申请"节点，assignee = "applicant"（引擎解析为发起人）
  * 钉钉模式在编辑空流程时自动以此为基础渲染，用户可直接继续添加节点。
  * 保存时 treeToGraph 输出与之一致的标准结构（含 x/y/text/properties）。
